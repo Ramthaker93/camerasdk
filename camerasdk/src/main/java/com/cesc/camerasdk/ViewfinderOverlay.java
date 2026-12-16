@@ -19,9 +19,18 @@ public class ViewfinderOverlay extends View {
     private final Paint holePaint = new Paint();
     private final Paint borderPaint = new Paint();
     private final RectF holeRect = new RectF();
+    private boolean fullScreenBox = false;
+    private float boxMargin;
 
     public ViewfinderOverlay(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        boxMargin = 16 * context.getResources().getDisplayMetrics().density;
+        if (attrs != null) {
+            android.content.res.TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.ViewfinderOverlay);
+            fullScreenBox = a.getBoolean(R.styleable.ViewfinderOverlay_fullScreenBox, false);
+            boxMargin = a.getDimension(R.styleable.ViewfinderOverlay_boxMargin, boxMargin);
+            a.recycle();
+        }
         init();
     }
 
@@ -45,12 +54,17 @@ public class ViewfinderOverlay extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
 
-        // Define the rectangular hole in the middle
-        float width = w * 0.8f;  // 80% of screen width
-        float height = width * 0.5f; // Rectangle ratio
-        float left = (w - width) / 2;
-        float top = (h - height) / 3; // Perfectly centered vertically
-        holeRect.set(left, top, left + width, top + height);
+        if (fullScreenBox) {
+            // Full-screen box inset by a fixed margin on every side
+            holeRect.set(boxMargin, boxMargin, w - boxMargin, h - boxMargin);
+        } else {
+            // Define the rectangular hole in the middle
+            float width = w * 0.8f;  // 80% of screen width
+            float height = width * 0.5f; // Rectangle ratio
+            float left = (w - width) / 2;
+            float top = (h - height) / 3; // Perfectly centered vertically
+            holeRect.set(left, top, left + width, top + height);
+        }
     }
 
     @Override

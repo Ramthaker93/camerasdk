@@ -14,6 +14,10 @@
             android:name="com.cesc.camerasdk.MeterCaptureActivity"
             android:exported="false"/>
 
+        <activity
+            android:name="com.cesc.camerasdk.FullImageCaptureActivity"
+            android:exported="false"/>
+
     </application>
 
 </manifest>

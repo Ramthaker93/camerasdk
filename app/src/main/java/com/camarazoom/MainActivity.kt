@@ -21,6 +21,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.cesc.camerasdk.FullImageCaptureActivity
 import com.cesc.camerasdk.MeterCaptureActivity
 import java.io.File
 import java.io.FileInputStream
@@ -33,9 +34,12 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var cameraLauncher: ActivityResultLauncher<Intent>
+    private lateinit var fullImageCameraLauncher: ActivityResultLauncher<Intent>
     private lateinit var permissionLauncher: ActivityResultLauncher<String>
 
     private var currentPhotoPath = ""
+    private var currentFullImagePhotoPath = ""
+    private var pendingCameraAction: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,10 +71,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+        fullImageCameraLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                if (result.resultCode == RESULT_OK) {
+                    displayFullImage()
+                } else {
+                    Log.e("Camera", "Full image capture cancelled")
+                }
+            }
+
         permissionLauncher =
             registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) {
-                    prepareAndLaunchCamera()
+                    pendingCameraAction?.invoke()
                 } else {
                     Toast.makeText(
                         this,
@@ -78,6 +91,7 @@ class MainActivity : AppCompatActivity() {
                         Toast.LENGTH_LONG
                     ).show()
                 }
+                pendingCameraAction = null
             }
     }
 
@@ -88,6 +102,19 @@ class MainActivity : AppCompatActivity() {
         ) {
             prepareAndLaunchCamera()
         } else {
+            pendingCameraAction = ::prepareAndLaunchCamera
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // ✅ Full image capture button click
+    fun onbtnTakeFullImage(view: View) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            prepareAndLaunchFullImageCamera()
+        } else {
+            pendingCameraAction = ::prepareAndLaunchFullImageCamera
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -136,6 +163,37 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             Log.e("Camera", "Error processing image", e)
+        }
+    }
+
+    // ✅ Prepare full image camera
+    private fun prepareAndLaunchFullImageCamera() {
+        val timeStamp = SimpleDateFormat(
+            "yyyyMMdd_HHmmss",
+            Locale.getDefault()
+        ).format(Date())
+        val fileName = "full_$timeStamp.jpg"
+        currentFullImagePhotoPath = fileName
+
+        val intent = Intent(this, FullImageCaptureActivity::class.java)
+        intent.putExtra("FILE_NAME", fileName)
+        fullImageCameraLauncher.launch(intent)
+    }
+
+    // ✅ Display full image capture result (no cropping/watermarking)
+    private fun displayFullImage() {
+        try {
+            val file = File(getExternalFilesDir(null), currentFullImagePhotoPath)
+            if (!file.exists()) {
+                Log.e("Camera", "Full image file not found")
+                return
+            }
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+            val rotatedBitmap = getRotateImage(file.absolutePath, bitmap)
+            val imageView = findViewById<ImageView>(R.id.fullImagePreview)
+            imageView.setImageBitmap(rotatedBitmap ?: bitmap)
+        } catch (e: Exception) {
+            Log.e("Camera", "Error processing full image", e)
         }
     }
 
